@@ -1,16 +1,19 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Mail, Lock, Shield, ArrowLeft } from 'lucide-react';
+import { Mail, Lock, Shield, ArrowLeft, User } from 'lucide-react';
 import { Button } from '../components/Button';
 import { Input } from '../components/Input';
+import { auth } from '../firebase';
+import { signInWithEmailAndPassword } from 'firebase/auth';
 
-const LoginPage: React.FC<{ onBack: () => void, onLogin: () => void }> = ({ onBack, onLogin }) => {
-  const [email, setEmail] = useState('admin@safepulse.pk');
-  const [password, setPassword] = useState('password');
+const LoginPage: React.FC<{ onBack: () => void, onLogin: (role: 'admin' | 'user') => void }> = ({ onBack, onLogin }) => {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState<'admin' | 'user'>('admin');
 
-  const handleLogin = () => {
+  const handleLogin = async () => {
     setError('');
     if (!email || !password) {
       setError('Please fill in all fields');
@@ -22,10 +25,26 @@ const LoginPage: React.FC<{ onBack: () => void, onLogin: () => void }> = ({ onBa
     }
     
     setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
-      onLogin();
-    }, 1500);
+    
+    if (activeTab === 'admin') {
+      setTimeout(() => {
+        setIsLoading(false);
+        if (email === 'admin@gmail.com' && password === 'admin123') {
+          onLogin('admin');
+        } else {
+          setError('Wrong admin email or password');
+        }
+      }, 1500);
+    } else {
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+        setIsLoading(false);
+        onLogin('user');
+      } catch (err: any) {
+        setIsLoading(false);
+        setError(err.message || 'Failed to login as user');
+      }
+    }
   };
 
   return (
@@ -85,15 +104,62 @@ const LoginPage: React.FC<{ onBack: () => void, onLogin: () => void }> = ({ onBa
       </div>
 
       <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.1 }} className="glass login-card" style={{ width: '100%', maxWidth: '460px', padding: '2rem', borderRadius: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-        <Input label="Email Address" value={email} onChange={(e) => setEmail(e.target.value)} icon={<Mail size={18} />} />
-        <Input label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} icon={<Lock size={18} />} />
+        
+        {/* Toggle Switch */}
+        <div style={{ display: 'flex', backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: '1rem', padding: '0.25rem', marginBottom: '1rem' }}>
+          <button 
+            onClick={() => { setActiveTab('admin'); setError(''); }}
+            style={{ 
+              flex: 1, 
+              padding: '0.75rem', 
+              borderRadius: '0.75rem', 
+              border: 'none', 
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.5rem',
+              fontSize: '0.9rem',
+              fontWeight: '600',
+              color: activeTab === 'admin' ? 'white' : 'rgba(255,255,255,0.5)',
+              background: activeTab === 'admin' ? 'linear-gradient(90deg, #3b82f6 0%, #9333ea 100%)' : 'transparent',
+              transition: 'all 0.3s ease'
+            }}
+          >
+            <Shield size={16} /> Admin
+          </button>
+          <button 
+            onClick={() => { setActiveTab('user'); setError(''); }}
+            style={{ 
+              flex: 1, 
+              padding: '0.75rem', 
+              borderRadius: '0.75rem', 
+              border: 'none', 
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.5rem',
+              fontSize: '0.9rem',
+              fontWeight: '600',
+              color: activeTab === 'user' ? 'white' : 'rgba(255,255,255,0.5)',
+              background: activeTab === 'user' ? 'linear-gradient(90deg, #3b82f6 0%, #9333ea 100%)' : 'transparent',
+              transition: 'all 0.3s ease'
+            }}
+          >
+            <User size={16} /> User
+          </button>
+        </div>
+
+        <Input label={activeTab === 'admin' ? "Admin Email Address" : "User Email Address"} placeholder={activeTab === 'admin' ? "admin@safepulse.pk" : "user@example.com"} value={email} onChange={(e) => setEmail(e.target.value)} icon={<Mail size={18} />} />
+        <Input label="Password" type="password" placeholder="password" value={password} onChange={(e) => setPassword(e.target.value)} icon={<Lock size={18} />} />
         {error && <p style={{ color: '#ef4444', fontSize: '0.8rem', fontWeight: '500' }}>{error}</p>}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem' }}>
           <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}><input type="checkbox" /> Remember me</label>
           <a href="#" style={{ color: '#9333ea', textDecoration: 'none', fontWeight: '600' }}>Forgot password?</a>
         </div>
         <Button variant="primary" onClick={handleLogin} disabled={isLoading} style={{ background: 'linear-gradient(90deg, #3b82f6 0%, #fb2b8e 100%)', height: '52px', fontSize: '1rem', fontWeight: '700' }}>
-          {isLoading ? 'Verifying Credentials...' : 'Login to Admin Dashboard'}
+          {isLoading ? 'Verifying Credentials...' : `Login as ${activeTab === 'admin' ? 'Admin' : 'User'}`}
         </Button>
         <div style={{ marginTop: '1rem', textAlign: 'center', color: 'rgba(255,255,255,0.4)', fontSize: '0.75rem' }}>
           © 2026 SafePulse Karachi. All rights reserved.

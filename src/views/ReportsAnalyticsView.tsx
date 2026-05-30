@@ -1,13 +1,66 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { BarChart3, TrendingUp, Download } from 'lucide-react';
+import { collection, getDocs } from 'firebase/firestore';
+import { db } from '../firebase';
 
 const ReportsAnalyticsView: React.FC = () => {
-  const distributionData = [
-    { label: 'Theft', percentage: 45, color: '#ef4444' },
-    { label: 'Accident', percentage: 35, color: '#f97316' },
-    { label: 'Fire', percentage: 20, color: '#a855f7' },
-  ];
+  const [distributionData, setDistributionData] = useState<any[]>([]);
+  const [resolutionRate, setResolutionRate] = useState('0%');
+
+  useEffect(() => {
+    const fetchStats = async () => {
+      try {
+        const snapshot = await getDocs(collection(db, 'emergency_alerts'));
+        const typeCounts: Record<string, number> = {};
+        let total = 0;
+        let resolved = 0;
+
+        snapshot.forEach(doc => {
+          const data = doc.data();
+          total++;
+          
+          let category = 'Other';
+          const typeLower = (data.type || '').toLowerCase();
+          if (typeLower.includes('theft') || typeLower.includes('snatch')) category = 'Theft';
+          else if (typeLower.includes('accident')) category = 'Accident';
+          else if (typeLower.includes('fire')) category = 'Fire';
+          else category = data.type || 'Other';
+
+          typeCounts[category] = (typeCounts[category] || 0) + 1;
+          
+          if ((data.status || '').toLowerCase() === 'resolved') {
+            resolved++;
+          }
+        });
+
+        const colors: Record<string, string> = {
+          'Theft': '#ef4444',
+          'Accident': '#f97316',
+          'Fire': '#a855f7',
+          'Other': '#64748b'
+        };
+
+        const distData = [];
+        for (const [label, count] of Object.entries(typeCounts)) {
+          distData.push({
+            label,
+            percentage: total > 0 ? Math.round((count / total) * 100) : 0,
+            color: colors[label] || '#3b82f6'
+          });
+        }
+        distData.sort((a, b) => b.percentage - a.percentage);
+        setDistributionData(distData);
+
+        if (total > 0) {
+          setResolutionRate(`${Math.round((resolved / total) * 100)}%`);
+        }
+      } catch (error) {
+        console.error("Error fetching analytics data:", error);
+      }
+    };
+    fetchStats();
+  }, []);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
@@ -65,7 +118,7 @@ const ReportsAnalyticsView: React.FC = () => {
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ color: '#64748b', fontWeight: '500' }}>Resolution Rate</span>
-              <span style={{ fontSize: '1.125rem', fontWeight: '700', color: '#3b82f6' }}>94.2%</span>
+              <span style={{ fontSize: '1.125rem', fontWeight: '700', color: '#3b82f6' }}>{resolutionRate}</span>
             </div>
           </div>
         </div>

@@ -66,7 +66,7 @@ const LandingPage: React.FC<{ onLogin: () => void }> = ({ onLogin }) => {
           </div>
         </div>
         <Button variant="glass" icon={<Lock size={16} />} iconPosition="left" onClick={onLogin}>
-          Admin Login
+          Login
         </Button>
       </nav>
 
@@ -116,7 +116,7 @@ const LandingPage: React.FC<{ onLogin: () => void }> = ({ onLogin }) => {
 
           <div style={{ display: 'flex', gap: '1.5rem' }}>
             <Button variant="primary" icon={<ChevronRight size={20} />} onClick={onLogin}>
-              Admin Dashboard
+              Dashboard
             </Button>
             <Button variant="secondary">
               Learn More

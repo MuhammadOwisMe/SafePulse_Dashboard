@@ -1,87 +1,94 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Search, Filter, AlertTriangle, Phone, MapPin, Clock } from 'lucide-react';
+import { collection, onSnapshot } from 'firebase/firestore';
+import { db } from '../firebase';
 
 const EmergencyAlertsView: React.FC = () => {
   const [selectedType, setSelectedType] = useState('All');
   const [selectedStatus, setSelectedStatus] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const [allAlerts, setAllAlerts] = useState<any[]>([]);
+
+  useEffect(() => {
+    const alertsCol = collection(db, 'emergency_alerts');
+    const unsubscribe = onSnapshot(alertsCol, (snapshot) => {
+      const fetchedAlerts = snapshot.docs.map(doc => {
+        const data = doc.data();
+        
+        // Parse the timestamp
+        let dateObj = new Date();
+        if (data.timestamp?.toDate) {
+          dateObj = data.timestamp.toDate();
+        } else if (typeof data.timestamp === 'string') {
+          // Sometimes string like "May 3, 2026 at 10:48:47 PM UTC+5"
+          dateObj = new Date(data.timestamp);
+          if (isNaN(dateObj.getTime()) && data.lastUpdate) {
+             dateObj = new Date(data.lastUpdate);
+          }
+        } else if (data.timestamp && typeof data.timestamp === 'number') {
+          dateObj = new Date(data.timestamp);
+        }
+
+        // Determine colors based on type
+        let typeColor = '#f5f3ff';
+        let typeText = '#8b5cf6';
+        const lowerType = (data.type || '').toLowerCase();
+        let displayType = data.type || 'Alert';
+        
+        if (lowerType.includes('theft') || lowerType.includes('snatch')) {
+          typeColor = '#fee2e2'; typeText = '#ef4444';
+        } else if (lowerType.includes('accident')) {
+          typeColor = '#fff7ed'; typeText = '#f97316';
+        }
+
+        // Determine time difference
+        const diffMs = new Date().getTime() - dateObj.getTime();
+        const diffMins = Math.floor(diffMs / 60000);
+        let timeAgo = `${diffMins} min ago`;
+        if (diffMins > 60) timeAgo = `${Math.floor(diffMins / 60)} hours ago`;
+        if (diffMins < 0 || isNaN(diffMins)) timeAgo = 'Just now';
+
+        return {
+          id: doc.id,
+          user: data.userName || data.userEmail || 'Unknown User',
+          phone: data.userPhone || 'No Phone', // Assuming this field exists, fallback provided
+          type: displayType,
+          location: data.location || `${data.latitude?.toFixed(4) || 0}, ${data.longitude?.toFixed(4) || 0}`,
+          time: timeAgo,
+          date: !isNaN(dateObj.getTime()) ? dateObj.toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : '',
+          rawDate: dateObj,
+          status: data.status || 'Pending',
+          typeColor,
+          typeText
+        };
+      });
+      
+      // Sort newest first
+      fetchedAlerts.sort((a, b) => b.rawDate.getTime() - a.rawDate.getTime());
+      setAllAlerts(fetchedAlerts);
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  const pendingCount = allAlerts.filter(a => a.status.toLowerCase() === 'pending' || a.status.toLowerCase() === 'active').length;
+  const respondedCount = allAlerts.filter(a => a.status.toLowerCase() === 'responded').length;
+  const resolvedCount = allAlerts.filter(a => a.status.toLowerCase() === 'resolved').length;
 
   const stats = [
-    { label: 'Pending', value: '2', color: '#f59e0b' },
-    { label: 'Responded', value: '3', color: '#10b981' },
-    { label: 'Resolved', value: '3', color: '#3b82f6' },
-    { label: 'Total Today', value: '8', color: '#6366f1' },
+    { label: 'Pending/Active', value: pendingCount.toString(), color: '#f59e0b' },
+    { label: 'Responded', value: respondedCount.toString(), color: '#10b981' },
+    { label: 'Resolved', value: resolvedCount.toString(), color: '#3b82f6' },
+    { label: 'Total Today', value: allAlerts.length.toString(), color: '#6366f1' },
   ];
 
-  const types = ['All', 'Theft', 'Accident', 'Fire'];
-  const statuses = ['All', 'Pending', 'Responded', 'Resolved'];
-
-  const allAlerts = [
-    { 
-      id: 1, 
-      user: 'Fatima Ahmed', 
-      phone: '+92 321-1234567', 
-      type: 'Theft', 
-      location: 'Saddar Bazaar', 
-      time: '2 min ago', 
-      date: '2026-03-17 14:25', 
-      status: 'Pending',
-      typeColor: '#fee2e2',
-      typeText: '#ef4444'
-    },
-    { 
-      id: 2, 
-      user: 'Ali Raza', 
-      phone: '+92 321-2345678', 
-      type: 'Accident', 
-      location: 'Shahrah-e-Faisal', 
-      time: '5 min ago', 
-      date: '2026-03-17 14:22', 
-      status: 'Responded',
-      typeColor: '#fff7ed',
-      typeText: '#f97316'
-    },
-    { 
-      id: 3, 
-      user: 'Ayesha Khan', 
-      phone: '+92 321-3456789', 
-      type: 'Fire', 
-      location: 'Gulshan-e-Iqbal Block 13', 
-      time: '12 min ago', 
-      date: '2026-03-17 14:15', 
-      status: 'Responded',
-      typeColor: '#f5f3ff',
-      typeText: '#8b5cf6'
-    },
-    { 
-      id: 4, 
-      user: 'Hassan Malik', 
-      phone: '+92 321-4567890', 
-      type: 'Theft', 
-      location: 'Clifton Beach', 
-      time: '18 min ago', 
-      date: '2026-03-17 14:09', 
-      status: 'Pending',
-      typeColor: '#fee2e2',
-      typeText: '#ef4444'
-    },
-    { 
-      id: 5, 
-      user: 'Zainab Abbas', 
-      phone: '+92 321-5678901', 
-      type: 'Accident', 
-      location: 'Tariq Road Junction', 
-      time: '25 min ago', 
-      date: '2026-03-17 14:03', 
-      status: 'Resolved',
-      typeColor: '#fff7ed',
-      typeText: '#f97316'
-    }
-  ];
+  // Dynamically extract unique types and statuses
+  const types = ['All', ...Array.from(new Set(allAlerts.map(a => a.type)))];
+  const statuses = ['All', 'Pending', 'Active', 'Responded', 'Resolved'];
 
   const filteredAlerts = allAlerts.filter(alert => {
     const matchesType = selectedType === 'All' || alert.type === selectedType;
-    const matchesStatus = selectedStatus === 'All' || alert.status === selectedStatus;
+    const matchesStatus = selectedStatus === 'All' || alert.status.toLowerCase() === selectedStatus.toLowerCase();
     const matchesSearch = alert.user.toLowerCase().includes(searchQuery.toLowerCase()) || 
                           alert.location.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesType && matchesStatus && matchesSearch;

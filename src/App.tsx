@@ -6,6 +6,7 @@ import DashboardPage from './pages/DashboardPage';
 
 const App: React.FC = () => {
   const [view, setView] = useState<'landing' | 'login' | 'dashboard'>('landing');
+  const [userRole, setUserRole] = useState<'admin' | 'user' | null>(null);
 
   return (
     <div style={{ minHeight: '100vh', width: '100%' }}>
@@ -13,9 +14,23 @@ const App: React.FC = () => {
         {view === 'landing' ? (
           <LandingPage key="landing" onLogin={() => setView('login')} />
         ) : view === 'login' ? (
-          <LoginPage key="login" onBack={() => setView('landing')} onLogin={() => setView('dashboard')} />
+          <LoginPage 
+            key="login" 
+            onBack={() => setView('landing')} 
+            onLogin={(role) => {
+              setUserRole(role);
+              setView('dashboard');
+            }} 
+          />
         ) : (
-          <DashboardPage key="dashboard" onLogout={() => setView('login')} />
+          <DashboardPage 
+            key="dashboard" 
+            userRole={userRole}
+            onLogout={() => {
+              setUserRole(null);
+              setView('login');
+            }} 
+          />
         )}
       </AnimatePresence>
     </div>

@@ -1,10 +1,41 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { X, Users, Phone, MapPin, Clock } from 'lucide-react';
+import { X, Users, Phone, Compass, Clock } from 'lucide-react';
 import { Button } from './Button';
+
+// Function to calculate bearing (direction) between two points
+const calculateBearing = (lat1: number, lon1: number, lat2: number, lon2: number): string => {
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const y = Math.sin(dLon) * Math.cos(lat2 * Math.PI / 180);
+  const x = Math.cos(lat1 * Math.PI / 180) * Math.sin(lat2 * Math.PI / 180) - 
+            Math.sin(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.cos(dLon);
+  const bearing = Math.atan2(y, x) * 180 / Math.PI;
+  const normalizedBearing = (bearing + 360) % 360;
+  
+  // Convert bearing to compass direction
+  const directions = ['North', 'NNE', 'NE', 'ENE', 'East', 'ESE', 'SE', 'SSE', 
+                      'South', 'SSW', 'SW', 'WSW', 'West', 'WNW', 'NW', 'NNW'];
+  const index = Math.round(normalizedBearing / 22.5) % 16;
+  return directions[index];
+};
+
+// Reference point (user's account location - using center of Karachi as example)
+const USER_REF_LAT = 24.8607;
+const USER_REF_LON = 67.0011;
 
 const UserDetailModal: React.FC<{ user: any, onClose: () => void }> = ({ user, onClose }) => {
   if (!user) return null;
+  
+  // Get device coordinates or use defaults
+  const deviceLat = user.lat || 24.9056;
+  const deviceLon = user.lng || 67.0822;
+  
+  // Use user's actual location if available, otherwise use reference point
+  const userLat = user.userLocation?.lat || USER_REF_LAT;
+  const userLon = user.userLocation?.lng || USER_REF_LON;
+  
+  // Calculate direction from user to device
+  const direction = calculateBearing(userLat, userLon, deviceLat, deviceLon);
   return (
     <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.4)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }} onClick={onClose}>
       <motion.div 
@@ -39,8 +70,8 @@ const UserDetailModal: React.FC<{ user: any, onClose: () => void }> = ({ user, o
               <span style={{ fontSize: '0.95rem' }}>+92 321-1234567</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', color: '#64748b' }}>
-              <MapPin size={18} style={{ color: '#94a3b8' }} />
-              <span style={{ fontSize: '0.95rem' }}>{user.location} Zone</span>
+              <Compass size={18} style={{ color: '#94a3b8' }} />
+              <span style={{ fontSize: '0.95rem' }}>Direction to Device: {direction}</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', color: '#64748b' }}>
               <Clock size={18} style={{ color: '#94a3b8' }} />

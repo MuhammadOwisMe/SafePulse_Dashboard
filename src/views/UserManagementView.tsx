@@ -1,31 +1,53 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Filter, Ban, Calendar, Bell, Phone, MapPin } from 'lucide-react';
+import { collection, getDocs } from 'firebase/firestore';
+import { db } from '../firebase';
 
 const UserManagementView: React.FC = () => {
   const [selectedStatus, setSelectedStatus] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeUser, setActiveUser] = useState<any>(null);
+  const [allUsers, setAllUsers] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
   const stats = [
-    { label: 'Active', value: '6' },
-    { label: 'Inactive', value: '1' },
-    { label: 'Blocked', value: '1' },
-    { label: 'Total Users', value: '8' },
-  ];
-
-  const allUsers = [
-    { id: 1, name: 'Fatima Ahmed', email: 'fatima.ahmed@email.com', phone: '+92 321-1234567', location: 'Defence, Karachi', status: 'active', joined: '2025-12-15', alerts: 3, lastSeen: '2 hours ago' },
-    { id: 2, name: 'Ali Raza', email: 'ali.raza@email.com', phone: '+92 321-2345678', location: 'Clifton, Karachi', status: 'active', joined: '2025-11-20', alerts: 1, lastSeen: '5 hours ago' },
-    { id: 3, name: 'Ayesha Khan', email: 'ayesha.khan@email.com', phone: '+92 321-3456789', location: 'Gulshan-e-Iqbal, Karachi', status: 'active', joined: '2026-01-10', alerts: 0, lastSeen: '1 day ago' },
-    { id: 4, name: 'Hassan Malik', email: 'hassan.malik@email.com', phone: '+92 321-4567890', location: 'Saddar, Karachi', status: 'blocked', joined: '2025-09-05', alerts: 12, lastSeen: '1 week ago' },
-    { id: 5, name: 'Zainab Abbas', email: 'zainab.abbas@email.com', phone: '+92 321-5678901', location: 'Tariq Road, Karachi', status: 'active', joined: '2025-10-12', alerts: 2, lastSeen: '3 hours ago' },
-    { id: 6, name: 'Usman Malik', email: 'usman.malik@email.com', phone: '+92 321-6789012', location: 'Nazimabad, Karachi', status: 'inactive', joined: '2025-08-30', alerts: 0, lastSeen: '2 days ago' },
+    { label: 'Active', value: allUsers.filter(u => u.status === 'active').length.toString() },
+    { label: 'Inactive', value: allUsers.filter(u => u.status === 'inactive').length.toString() },
+    { label: 'Blocked', value: allUsers.filter(u => u.status === 'blocked').length.toString() },
+    { label: 'Total Users', value: allUsers.length.toString() },
   ];
 
   useEffect(() => {
-    if (!activeUser && allUsers.length > 0) {
-      setActiveUser(allUsers[0]);
-    }
+    const fetchUsers = async () => {
+      try {
+        const usersCol = collection(db, 'users');
+        const userSnapshot = await getDocs(usersCol);
+        const userList = userSnapshot.docs.map(doc => {
+          const data = doc.data();
+          return {
+            id: doc.id,
+            name: data.fullName || `${data.firstName || ''} ${data.lastName || ''}`.trim() || 'Unknown User',
+            email: data.email || 'No Email',
+            phone: data.phone || 'No Phone',
+            location: data.address || 'Unknown Location',
+            status: data.status || 'active', // Default to active if missing
+            joined: data.createdAt ? new Date(data.createdAt).toLocaleDateString() : 'Unknown Date',
+            alerts: 0, // Mock for now
+            lastSeen: 'Recently' // Mock for now
+          };
+        });
+        setAllUsers(userList);
+        if (userList.length > 0) {
+          setActiveUser(userList[0]);
+        }
+      } catch (error) {
+        console.error("Error fetching users: ", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    
+    fetchUsers();
   }, []);
 
   const filteredUsers = allUsers.filter(u => {
